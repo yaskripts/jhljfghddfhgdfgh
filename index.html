@@ -1,0 +1,521 @@
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>VPN Client — Minimal UI Preview</title>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <style>
+    :root{
+      --bg:#0b0f1a;
+      --panel:#12172a;
+      --panel-2:#0f1424;
+      --border:#1e2542;
+      --text:#e9edff;
+      --muted:#8e9acb;
+      --accent:#6aa8ff;
+      --good:#46e0b7;
+      --radius:18px;
+      --ease:cubic-bezier(.2,.8,.2,1);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, Inter, Helvetica, Arial;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+
+    body{
+      margin:0;
+      font-family:var(--sans);
+      color:var(--text);
+      background:linear-gradient(180deg,#0a0e18,#0b1020);
+      display:grid;
+      place-items:center;
+    }
+
+    .app{
+      width:min(920px,95vw);
+      height:min(560px,92vh);
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:22px;
+      display:grid;
+      grid-template-columns:220px 1fr;
+      overflow:hidden;
+    }
+
+    /* sidebar */
+    .sidebar{
+      background:var(--panel-2);
+      border-right:1px solid var(--border);
+      padding:20px 14px;
+      display:flex;
+      flex-direction:column;
+      gap:16px;
+    }
+
+    .logo{
+      font-weight:700;
+      font-size:13px;
+      letter-spacing:.8px;
+      text-transform:uppercase;
+      color:var(--accent);
+    }
+
+    .nav{display:flex;flex-direction:column;gap:6px}
+
+    .nav button{
+      all:unset;
+      cursor:pointer;
+      padding:10px 12px;
+      border-radius:12px;
+      font-size:13px;
+      color:var(--muted);
+      transition:background .2s var(--ease),color .2s var(--ease);
+    }
+
+    .nav button.active{background:#151c36;color:var(--text)}
+    .nav button:hover{background:#141a32}
+
+    .sidebar-footer{margin-top:auto;font-size:11px;color:var(--muted)}
+
+    /* main */
+    .main{
+      padding:24px;
+      display:flex;
+      flex-direction:column;
+      gap:20px;
+      position:relative;
+    }
+
+    .header{display:flex;justify-content:space-between;align-items:center}
+    .title{font-size:14px;font-weight:600}
+
+    .status{font-size:12px;color:var(--muted)}
+    .status.connected{color:var(--good)}
+
+    /* screens */
+    .screen{display:none;flex:1}
+    .screen.active{display:flex}
+
+    /* connect */
+    .connect{
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:28px;
+    }
+
+    .connect-btn{
+      width:180px;
+      height:180px;
+      border-radius:50%;
+      border:1px solid var(--border);
+      background:#101736;
+      color:var(--text);
+      font-size:14px;
+      font-weight:600;
+      letter-spacing:.4px;
+      cursor:pointer;
+      transition:background .2s var(--ease), box-shadow .2s var(--ease), transform .15s var(--ease);
+    }
+
+    .connect-btn:hover{background:#141d44}
+    .connect-btn:active{transform:scale(.99)}
+
+    .connect-btn.connected{
+      background:#122a24;
+      box-shadow:0 0 0 1px rgba(70,224,183,.25);
+    }
+
+    .stats{display:flex;gap:32px;font-size:12px;color:var(--muted)}
+    .stats span{font-family:var(--mono);color:var(--text)}
+
+    /* servers */
+    .servers{flex-direction:column;gap:14px}
+
+    .add-sub{
+      all:unset;
+      padding:10px 14px;
+      border:1px dashed var(--border);
+      border-radius:14px;
+      font-size:13px;
+      color:var(--muted);
+      cursor:pointer;
+      transition:border-color .2s var(--ease),color .2s var(--ease),background .2s var(--ease);
+      text-align:left;
+    }
+
+    .add-sub:hover{border-color:var(--accent);color:var(--text);background:#141a32}
+    .add-sub:active{transform:translateY(1px)}
+
+    .server-list{display:flex;flex-direction:column;gap:10px}
+
+    .server{
+      padding:12px 14px;
+      border:1px solid var(--border);
+      border-radius:14px;
+      cursor:pointer;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      font-size:13px;
+      transition:background .2s var(--ease);
+    }
+
+    .server:hover{background:#141a32}
+    .server.active{background:#151c36}
+
+    .server small{color:var(--muted);font-family:var(--mono);font-size:11px}
+
+    /* modal */
+    .modal{
+      position:fixed;
+      inset:0;
+      background:rgba(10,14,24,.65);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+    }
+    .modal.active{display:flex}
+
+    .modal-box{
+      width:min(440px, 92vw);
+      background:var(--panel);
+      border:1px solid var(--border);
+      border-radius:18px;
+      padding:18px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+    }
+
+    .modal-box h3{margin:0;font-size:14px;font-weight:600}
+    .modal-box p{margin:0;font-size:12px;color:var(--muted);line-height:1.35}
+
+    .modal-box input{
+      padding:10px 12px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:#0e142a;
+      color:var(--text);
+      font-size:12px;
+      outline:none;
+    }
+
+    .modal-box input:focus{border-color:rgba(106,168,255,.55)}
+
+    .modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:2px}
+
+    .btn{
+      padding:8px 14px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:#141a32;
+      color:var(--text);
+      font-size:12px;
+      cursor:pointer;
+    }
+
+    .btn:hover{background:#151c36}
+    .btn:active{transform:translateY(1px)}
+
+    .btn.primary{border-color:var(--accent);color:var(--accent)}
+
+    .hint-row{display:flex;justify-content:space-between;gap:10px;margin-top:4px}
+    .hint{font-size:11px;color:var(--muted)}
+    .hint kbd{font-family:var(--mono);font-size:11px;color:var(--text)}
+
+    @media (max-width: 760px){
+      .app{grid-template-columns:1fr;height:min(680px,92vh)}
+      .sidebar{display:none}
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Optional: external page can provide this template. If absent, UI still works. -->
+  <template id="subscription-data"
+    data-sid="first"
+    data-sub-url="https://vpn77.sourceclient.ru/yqdGmyM3t/first"
+    data-subjson-url=""
+    data-download="39.79GB"
+    data-upload="2.12GB"
+    data-used="41.90GB"
+    data-total="∞"
+    data-remained=""
+    data-expire="0"
+    data-lastonline="1766944046001"
+    data-downloadbyte="42720889417"
+    data-uploadbyte="2272270442"
+    data-totalbyte="0"
+    data-datepicker="gregorian"></template>
+
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo">RC</div>
+      <nav class="nav">
+        <button class="active" data-screen="connect">Connect</button>
+        <button data-screen="servers">Servers</button>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <div class="header">
+        <div class="title" id="screenTitle">Connection</div>
+        <div class="status" id="status">Disconnected</div>
+      </div>
+
+      <section class="screen connect active" id="connect">
+        <button class="connect-btn" id="connectBtn">Connect</button>
+        <div class="stats">
+          <div>Time: <span id="time">00:00:00</span></div>
+          <div>Traffic: <span id="traffic">0.0 MB</span></div>
+        </div>
+      </section>
+
+      <section class="screen servers" id="servers">
+        <button class="add-sub" id="addSub">+ Add subscription</button>
+        <div class="server-list" id="serverList"></div>
+        <div class="hint-row">
+          <div class="hint">Select to set active</div>
+          <div class="hint"><kbd>Esc</kbd> closes dialog</div>
+        </div>
+      </section>
+
+      <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal-box">
+          <h3 id="modalTitle">Add subscription</h3>
+          <p>Paste a subscription URL. This preview will generate demo servers from the link.</p>
+          <input id="subInput" placeholder="Paste subscription URL" autocomplete="off" />
+          <div class="modal-actions">
+            <button class="btn" id="cancelSub">Cancel</button>
+            <button class="btn primary" id="confirmSub">Add</button>
+          </div>
+          <div class="hint" id="modalHint">Tip: if a hidden <kbd>&lt;template id="subscription-data"&gt;</kbd> exists, it will be used as default.</div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script>
+    // QWebChannel bridge (PyQt6)
+    let backend = null
+    let backendReady = false
+
+    function initBackend(){
+      try{
+        if(typeof QWebChannel === 'undefined' || !window.qt?.webChannelTransport) return
+        new QWebChannel(qt.webChannelTransport, (channel) => {
+          backend = channel.objects.backend
+          backendReady = true
+        })
+      }catch(_){/* ignore */}
+    }
+
+    initBackend()
+
+    const navButtons = [...document.querySelectorAll('.nav button')]
+    const screens = {
+      connect: document.getElementById('connect'),
+      servers: document.getElementById('servers')
+    }
+
+    const title = document.getElementById('screenTitle')
+    const status = document.getElementById('status')
+
+    const connectBtn = document.getElementById('connectBtn')
+    const timeEl = document.getElementById('time')
+    const trafficEl = document.getElementById('traffic')
+
+    const addSubBtn = document.getElementById('addSub')
+    const serverList = document.getElementById('serverList')
+
+    const modal = document.getElementById('modal')
+    const subInput = document.getElementById('subInput')
+    const cancelSub = document.getElementById('cancelSub')
+    const confirmSub = document.getElementById('confirmSub')
+
+    let connected = false
+    let start = null
+    let timer = null
+    let traffic = 0
+
+    const state = {
+      // entries: { label, link }
+      servers: [],
+      active: null,
+      subscriptionUrl: ''
+    }
+
+    function setScreen(name){
+      navButtons.forEach(x => x.classList.toggle('active', x.dataset.screen === name))
+      Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name))
+      title.textContent = name === 'connect' ? 'Connection' : 'Servers'
+    }
+
+    navButtons.forEach(b => {
+      b.onclick = () => setScreen(b.dataset.screen)
+    })
+
+    function openModal(){
+      modal.classList.add('active')
+      const tpl = document.getElementById('subscription-data')
+      const tplUrl = tpl?.dataset?.subUrl || ''
+      subInput.value = tplUrl || state.subscriptionUrl || ''
+      subInput.focus()
+      subInput.setSelectionRange(subInput.value.length, subInput.value.length)
+    }
+
+    function closeModal(){
+      modal.classList.remove('active')
+    }
+
+    function renderServers(){
+      serverList.innerHTML = ''
+
+      if(state.servers.length === 0){
+        const empty = document.createElement('div')
+        empty.className = 'server'
+        empty.style.cursor = 'default'
+        empty.style.opacity = '.75'
+        empty.innerHTML = '<div>No servers yet</div><small>Add a subscription</small>'
+        serverList.appendChild(empty)
+        connectBtn.disabled = true
+        connectBtn.style.opacity = '.72'
+        connectBtn.style.cursor = 'not-allowed'
+        return
+      }
+
+      connectBtn.disabled = false
+      connectBtn.style.opacity = ''
+      connectBtn.style.cursor = ''
+
+      state.servers.forEach(item => {
+        const el = document.createElement('div')
+        el.className = 'server' + (state.active?.link === item.link ? ' active' : '')
+        el.innerHTML = `<div>${escapeHtml(item.label)}</div><small>sub</small>`
+        el.onclick = () => {
+          state.active = item
+          renderServers()
+        }
+        serverList.appendChild(el)
+      })
+    }
+
+    function escapeHtml(s){
+      return String(s)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;')
+        .replaceAll('"','&quot;')
+        .replaceAll("'",'&#39;')
+    }
+
+    // Real stats polling from backend (Xray stats API)
+    let statsTimer = null
+
+    function startSessionUi(){
+  if(statsTimer) clearInterval(statsTimer)
+  statsTimer = setInterval(async () => {
+    if(!backendReady || !backend) return
+    try{
+      const s = JSON.parse(await backend.getStats())
+      if(s?.error) return
+      timeEl.textContent = s.uptime
+      trafficEl.textContent = s.down_mb + ' MB'
+    }catch(_){}
+  }, 1000)
+}
+
+    function stopSessionUi(){
+      if(statsTimer) clearInterval(statsTimer)
+      statsTimer = null
+      timeEl.textContent = '00:00:00'
+      trafficEl.textContent = '0.0 MB'
+    }
+
+    function setConnectedUi(on){
+      connected = on
+      connectBtn.classList.toggle('connected', on)
+      connectBtn.textContent = on ? 'Disconnect' : 'Connect'
+      status.textContent = on ? 'Connected' : 'Disconnected'
+      status.classList.toggle('connected', on)
+    }
+
+    // Connect / Disconnect (REAL: via PyQt backend)
+    connectBtn.onclick = async () => {
+      if(connectBtn.disabled) return
+      if(!backendReady || !backend){
+        alert('Backend is not ready. Run via PyQt6 (QWebEngineView).')
+        return
+      }
+
+      if(!connected){
+        if(!state.active?.link){
+          alert('Select a server first.')
+          return
+        }
+        const resp = JSON.parse(await backend.connect(state.active.link))
+        if(resp?.error){
+          alert(resp.error)
+          return
+        }
+        setConnectedUi(true)
+        startSessionUi()
+      } else {
+        const resp = JSON.parse(await backend.disconnect())
+        if(resp?.error){
+          alert(resp.error)
+          return
+        }
+        setConnectedUi(false)
+        stopSessionUi()
+      }
+    }
+
+    // Subscription modal (REAL: base64 subscription -> list of links)
+    addSubBtn.onclick = openModal
+    cancelSub.onclick = closeModal
+
+    confirmSub.onclick = async () => {
+      const url = subInput.value.trim()
+      if(!url) return
+
+      state.subscriptionUrl = url
+
+      if(!backendReady || !backend){
+        alert('Backend is not ready. Run via PyQt6 (QWebEngineView).')
+        return
+      }
+
+      const resp = JSON.parse(await backend.loadSubscription(url))
+      if(resp?.error){
+        alert(resp.error)
+        return
+      }
+
+      // resp: [{label, link}, ...]
+      state.servers = resp
+      state.active = state.servers[0] || null
+      renderServers()
+      closeModal()
+      setScreen('servers')
+    }
+
+    // modal interactions
+    modal.addEventListener('click', (e) => {
+      if(e.target === modal) closeModal()
+    })
+
+    window.addEventListener('keydown', (e) => {
+      if(modal.classList.contains('active') && e.key === 'Escape') closeModal()
+    })
+
+    // Init
+    setScreen('connect')
+    renderServers()
+  </script>
+</body>
+</html>
